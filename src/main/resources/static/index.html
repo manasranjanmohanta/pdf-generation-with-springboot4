@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Database Query to PDF Exporter</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --success: #059669;
+            --success-hover: #047857;
+            --purple: #7c3aed;
+            --purple-hover: #6d28d9;
+            --slate-800: #1e293b;
+            --slate-700: #334155;
+            --slate-600: #475569;
+            --slate-200: #e2e8f0;
+            --slate-100: #f1f5f9;
+            --slate-50: #f8fafc;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+        body {
+            background-color: var(--slate-100);
+            color: var(--slate-800);
+            padding: 24px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .header {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+        .header h1 {
+            font-size: 22px;
+            color: var(--slate-800);
+            margin-bottom: 6px;
+        }
+        .header p {
+            color: var(--slate-600);
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        .api-badges {
+            display: flex;
+            gap: 10px;
+            margin-top: 14px;
+            flex-wrap: wrap;
+        }
+        .badge {
+            font-size: 12px;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-weight: 600;
+        }
+        .badge-blue { background: #dbeafe; color: #1e40af; }
+        .badge-green { background: #d1fae5; color: #065f46; }
+        .badge-purple { background: #ede9fe; color: #5b21b6; }
+
+        .main-layout {
+            display: grid;
+            grid-template-columns: 480px 1fr;
+            gap: 24px;
+        }
+        @media (max-width: 1100px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+        .panel {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .section-box {
+            border: 1px solid var(--slate-200);
+            border-radius: 8px;
+            padding: 14px;
+            background: var(--slate-50);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            position: relative;
+        }
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+            font-size: 13px;
+            color: var(--slate-700);
+        }
+        label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--slate-600);
+            display: block;
+            margin-bottom: 4px;
+        }
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--slate-200);
+            font-size: 13px;
+            font-family: inherit;
+        }
+        textarea.sql-input {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            background: #0f172a;
+            color: #38bdf8;
+            font-size: 12px;
+            height: 70px;
+            resize: vertical;
+        }
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 8px;
+        }
+        button, a.btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s;
+            border: none;
+        }
+        .btn-blue { background: var(--primary); color: white; }
+        .btn-blue:hover { background: var(--primary-hover); }
+        .btn-green { background: var(--success); color: white; }
+        .btn-green:hover { background: var(--success-hover); }
+        .btn-purple { background: var(--purple); color: white; }
+        .btn-purple:hover { background: var(--purple-hover); }
+        .btn-outline {
+            background: white;
+            color: var(--slate-700);
+            border: 1px solid var(--slate-200);
+        }
+        .btn-outline:hover { background: var(--slate-50); }
+        .btn-sm { padding: 4px 8px; font-size: 11px; }
+
+        .tabs {
+            display: flex;
+            gap: 8px;
+            border-bottom: 1px solid var(--slate-200);
+            padding-bottom: 8px;
+        }
+        .tab-btn {
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            border: none;
+            background: var(--slate-100);
+            color: var(--slate-600);
+            cursor: pointer;
+        }
+        .tab-btn.active {
+            background: var(--primary);
+            color: white;
+        }
+        .preview-area {
+            flex: 1;
+            min-height: 620px;
+            display: flex;
+            flex-direction: column;
+        }
+        iframe {
+            width: 100%;
+            height: 620px;
+            border: 1px solid var(--slate-200);
+            border-radius: 8px;
+        }
+        pre {
+            background: #0f172a;
+            color: #38bdf8;
+            padding: 16px;
+            border-radius: 8px;
+            overflow: auto;
+            height: 620px;
+            font-size: 12px;
+            line-height: 1.4;
+            font-family: ui-monospace, Menlo, Consolas, monospace;
+        }
+        .status-msg {
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            display: none;
+        }
+        .status-success { background: #d1fae5; color: #065f46; display: block; }
+        .status-error { background: #fee2e2; color: #991b1b; display: block; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Dynamic Database Query to PDF Exporter</h1>
+            <p>
+                Zero static tables or columns: Define custom SQL queries per section. 
+                Data is fetched dynamically into <code>List&lt;JsonObject&gt;</code>, rendered into styled tables with centered titles, and merged into a continuous PDF.
+            </p>
+            <div class="api-badges">
+                <span class="badge badge-green">API 1: POST /api/pdf/save (Save to Local Drive)</span>
+                <span class="badge badge-purple">API 2: POST /api/pdf/base64 (Get Base64 String)</span>
+                <span class="badge badge-blue">API 3: POST /api/pdf/download (Direct PDF File)</span>
+            </div>
+        </div>
+
+        <div class="main-layout">
+            <!-- Left: Query & Section Builder -->
+            <div class="panel">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h2 style="font-size: 15px;">Configure Query Sections</h2>
+                    <button class="btn-outline btn-sm" onclick="addSection()">+ Add Query Section</button>
+                </div>
+
+                <div id="sectionsContainer" style="display: flex; flex-direction: column; gap: 12px;">
+                    <!-- Section 1 -->
+                    <div class="section-box" id="sec-1">
+                        <div class="section-header">
+                            <span>Section 1 (Spans 3 Pages)</span>
+                        </div>
+                        <div>
+                            <label>Centered Section Heading:</label>
+                            <input type="text" class="sec-heading" value="SECTION 1: PERSONNEL ROSTER">
+                        </div>
+                        <div>
+                            <label>SQL Query (returns List&lt;JsonObject&gt;):</label>
+                            <textarea class="sql-input sec-query">SELECT id, first_name, last_name, email, department, role, salary, status FROM employees ORDER BY id</textarea>
+                        </div>
+                    </div>
+
+                    <!-- Section 2 -->
+                    <div class="section-box" id="sec-2">
+                        <div class="section-header">
+                            <span>Section 2 (Appended on Fresh Page)</span>
+                            <button class="btn-outline btn-sm" onclick="this.closest('.section-box').remove()">Remove</button>
+                        </div>
+                        <div>
+                            <label>Centered Section Heading:</label>
+                            <input type="text" class="sec-heading" value="SECTION 2: ACTIVE PROJECT PORTFOLIO">
+                        </div>
+                        <div>
+                            <label>SQL Query (different schema/columns):</label>
+                            <textarea class="sql-input sec-query">SELECT project_code, project_name, lead_department, client_name, budget, status FROM projects ORDER BY id</textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label>Save Path for API 1 (Local Drive):</label>
+                    <input type="text" id="savePathInput" placeholder="Optional: /Users/username/report.pdf (leave blank for default)">
+                </div>
+
+                <div id="statusAlert" class="status-msg"></div>
+
+                <div class="btn-group">
+                    <button class="btn-blue" onclick="callApi3Download()">
+                        📄 API 3: Render & Preview PDF Directly
+                    </button>
+                    <button class="btn-green" onclick="callApi1Save()">
+                        💾 API 1: Save PDF to Local Drive
+                    </button>
+                    <button class="btn-purple" onclick="callApi2Base64()">
+                        🔑 API 2: Get Base64 String
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right: Live Result Viewer -->
+            <div class="panel preview-area">
+                <div class="tabs">
+                    <button id="tabPdf" class="tab-btn active" onclick="showTab('pdf')">PDF Preview</button>
+                    <button id="tabJson" class="tab-btn" onclick="showTab('json')">API Response JSON / Base64</button>
+                </div>
+
+                <div id="pdfView" style="flex: 1; display: flex; flex-direction: column;">
+                    <iframe id="pdfFrame" src="/api/pdf/download?inline=true"></iframe>
+                </div>
+
+                <div id="jsonView" style="display: none; flex: 1;">
+                    <pre id="jsonOutput">No API call executed yet. Click one of the buttons on the left.</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let sectionCount = 2;
+
+        function addSection() {
+            sectionCount++;
+            const container = document.getElementById('sectionsContainer');
+            const div = document.createElement('div');
+            div.className = 'section-box';
+            div.innerHTML = `
+                <div class="section-header">
+                    <span>Section ${sectionCount}</span>
+                    <button class="btn-outline btn-sm" onclick="this.closest('.section-box').remove()">Remove</button>
+                </div>
+                <div>
+                    <label>Centered Section Heading:</label>
+                    <input type="text" class="sec-heading" value="SECTION ${sectionCount}: CUSTOM QUERY METRICS">
+                </div>
+                <div>
+                    <label>SQL Query:</label>
+                    <textarea class="sql-input sec-query">SELECT department, COUNT(*) as headcount, AVG(salary) as avg_salary FROM employees GROUP BY department</textarea>
+                </div>
+            `;
+            container.appendChild(div);
+        }
+
+        function buildPayload() {
+            const boxes = document.querySelectorAll('.section-box');
+            const sections = [];
+            boxes.forEach((box, index) => {
+                const heading = box.querySelector('.sec-heading').value;
+                const query = box.querySelector('.sec-query').value;
+                sections.push({
+                    heading: heading,
+                    subtitle: `Generated from dynamic SQL Query ${index + 1}`,
+                    query: query,
+                    startOnNewPage: index > 0
+                });
+            });
+
+            const savePath = document.getElementById('savePathInput').value.trim();
+            return {
+                documentTitle: "ENTERPRISE DYNAMIC DATA REPORT",
+                sections: sections,
+                outputFilePath: savePath.length > 0 ? savePath : null,
+                inline: true
+            };
+        }
+
+        function showTab(type) {
+            document.getElementById('tabPdf').classList.toggle('active', type === 'pdf');
+            document.getElementById('tabJson').classList.toggle('active', type === 'json');
+            document.getElementById('pdfView').style.display = type === 'pdf' ? 'flex' : 'none';
+            document.getElementById('jsonView').style.display = type === 'json' ? 'block' : 'none';
+        }
+
+        function showStatus(msg, isError) {
+            const el = document.getElementById('statusAlert');
+            el.className = isError ? 'status-msg status-error' : 'status-msg status-success';
+            el.textContent = msg;
+        }
+
+        // API 1: Save to Local Drive
+        async function callApi1Save() {
+            try {
+                showStatus("Saving PDF to local drive...", false);
+                const payload = buildPayload();
+                const res = await fetch('/api/pdf/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || 'Error saving file');
+                
+                showStatus(`Saved successfully! Path: ${data.filePath} (${data.fileSizeBytes} bytes, ${data.totalPages} pages)`, false);
+                document.getElementById('jsonOutput').textContent = JSON.stringify(data, null, 2);
+                showTab('json');
+            } catch (err) {
+                showStatus(err.message, true);
+                document.getElementById('jsonOutput').textContent = "Error: " + err.message;
+                showTab('json');
+            }
+        }
+
+        // API 2: Base64 String
+        async function callApi2Base64() {
+            try {
+                showStatus("Generating Base64 PDF...", false);
+                const payload = buildPayload();
+                const res = await fetch('/api/pdf/base64', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || 'Error generating Base64');
+
+                showStatus(`Base64 generated successfully (${data.fileSizeBytes} bytes, ${data.totalPages} pages)`, false);
+                document.getElementById('jsonOutput').textContent = JSON.stringify({
+                    status: data.status,
+                    filename: data.filename,
+                    totalPages: data.totalPages,
+                    fileSizeBytes: data.fileSizeBytes,
+                    base64_preview: data.base64.substring(0, 300) + "... [truncated for display, total length: " + data.base64.length + " chars]",
+                    full_base64: data.base64
+                }, null, 2);
+                showTab('json');
+            } catch (err) {
+                showStatus(err.message, true);
+                document.getElementById('jsonOutput').textContent = "Error: " + err.message;
+                showTab('json');
+            }
+        }
+
+        // API 3: Download / Render PDF Directly
+        async function callApi3Download() {
+            try {
+                showStatus("Rendering direct PDF...", false);
+                const payload = buildPayload();
+                const res = await fetch('/api/pdf/download', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) {
+                    const error = await res.json();
+                    throw new Error(error.message || 'Failed to render PDF');
+                }
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                document.getElementById('pdfFrame').src = url;
+                showStatus("PDF rendered directly in preview pane!", false);
+                showTab('pdf');
+            } catch (err) {
+                showStatus(err.message, true);
+            }
+        }
+    </script>
+</body>
+</html>
